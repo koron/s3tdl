@@ -137,7 +137,7 @@ func inspectCatalog(ctx context.Context) error {
 				}
 				lw.Append("Current Snapshot:")
 				lw.IndentFunc(func(lw listWriter) {
-					appendSnapshot(lw, snapshot, tableIO)
+					appendSnapshot(ctx, lw, snapshot, tableIO)
 				})
 			}
 
@@ -183,7 +183,7 @@ func appendMetadata(lw listWriter, metadata table.Metadata, loc string) {
 		lw.Appendf("Metadata: (location: %s)", loc)
 	}
 	lw.IndentFunc(func(lw listWriter) {
-		lw.Appendf("Version: V%d", metadata.Version())
+		lw.Appendf("FormatVersion: V%d", metadata.FormatVersion())
 		lw.Appendf("Table UUID: %v", metadata.TableUUID())
 		lw.Appendf("Location: %s", metadata.Location())
 		lw.Appendf("Last Updated Millis: %s", tsmillis(metadata.LastUpdatedMillis()))
@@ -197,13 +197,13 @@ func appendMetadata(lw listWriter, metadata table.Metadata, loc string) {
 		}
 		appendProperties(lw, metadata.Properties())
 		lw.Appendf("Last Sequence Number: %d", metadata.LastSequenceNumber())
-		if metadata.Version() >= 3 {
+		if metadata.FormatVersion() >= 3 {
 			lw.Appendf("Next Row ID: %d", metadata.NextRowID())
 		}
 	})
 }
 
-func appendSnapshot(lw listWriter, snapshot *table.Snapshot, tableIO icebergio.IO) {
+func appendSnapshot(ctx context.Context, lw listWriter, snapshot *table.Snapshot, tableIO icebergio.IO) {
 	lw.Appendf("Snapshot ID: %d", snapshot.SnapshotID)
 	if snapshot.ParentSnapshotID != nil {
 		lw.Appendf("Parent Snapshot ID: %d", snapshot.ParentSnapshotID)
@@ -213,7 +213,7 @@ func appendSnapshot(lw listWriter, snapshot *table.Snapshot, tableIO icebergio.I
 	if snapshot.ManifestList != "" {
 		lw.Appendf("Manifest List: %s", snapshot.ManifestList)
 		lw.Indent()
-		if err := appendManifestList(lw, snapshot, tableIO); err != nil {
+		if err := appendManifestList(ctx, lw, snapshot, tableIO); err != nil {
 			log.Printf("failed to append ManifestList: %s", err)
 		}
 		lw.UnIndent()
@@ -254,8 +254,8 @@ func appendProperties(lw listWriter, props iceberg.Properties) {
 	}
 }
 
-func appendManifestList(lw listWriter, snapshot *table.Snapshot, tableIO icebergio.IO) error {
-	mfList, err := snapshot.Manifests(tableIO)
+func appendManifestList(ctx context.Context, lw listWriter, snapshot *table.Snapshot, tableIO icebergio.IO) error {
+	mfList, err := snapshot.Manifests(ctx, tableIO)
 	if err != nil {
 		return err
 	}
@@ -278,13 +278,13 @@ func appendManifestList(lw listWriter, snapshot *table.Snapshot, tableIO iceberg
 		if deleted {
 			lw.Appendf("Deleted Rows: %d", mf.DeletedRows())
 		}
-		lw.Appendf("Sequence Number: %d", mf.SequenceNum())
-		lw.Appendf("Min Sequence Num: %d", mf.MinSequenceNum())
+		lw.Appendf("Sequence Number: %d", mf.SequenceNumber())
+		lw.Appendf("Min Sequence Number: %d", mf.MinSequenceNumber())
 
 		lw.Append("Manifest Entries:")
 		lw.Indent()
 		var meIdx = 0
-		for me, err := range mf.Entries(tableIO, !deleted) {
+		for me, err := range mf.Entries(ctx, tableIO, !deleted) {
 			if err != nil {
 				return err
 			}
@@ -292,9 +292,9 @@ func appendManifestList(lw listWriter, snapshot *table.Snapshot, tableIO iceberg
 			lw.Indent()
 			lw.Appendf("Status: %v", ManifestEntryStatus2String(me.Status()))
 			lw.Appendf("Snapshot ID: %d", me.SnapshotID())
-			lw.Appendf("Sequence Num: %d", me.SequenceNum())
-			if p := me.FileSequenceNum(); p != nil {
-				lw.Appendf("File SequenceNum: %d", *p)
+			lw.Appendf("Data Sequence Number: %d", me.DataSequenceNumber())
+			if p := me.FileSequenceNumber(); p != nil {
+				lw.Appendf("File Sequence Number: %d", *p)
 			}
 			appendDataFile(lw, me.DataFile())
 			lw.UnIndent()
@@ -334,7 +334,6 @@ func appendDataFile(lw listWriter, df iceberg.DataFile) {
 		appendOptionalMap(lw, "Value Counts: %v", df.ValueCounts())
 		appendOptionalMap(lw, "Null Value Counts: %v", df.NullValueCounts())
 		appendOptionalMap(lw, "NaN Value Counts: %v", df.NaNValueCounts())
-		appendOptionalMap(lw, "Distinct Value Counts: %v", df.DistinctValueCounts())
 		appendOptionalMap(lw, "Lower Bound Values: %v", df.LowerBoundValues())
 		appendOptionalMap(lw, "Upper Bound Values: %v", df.UpperBoundValues())
 	}

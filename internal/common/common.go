@@ -9,6 +9,7 @@ import (
 
 	"github.com/apache/iceberg-go/catalog"
 	"github.com/apache/iceberg-go/catalog/rest"
+	"github.com/apache/iceberg-go/catalog/rest/sigv4"
 	"github.com/apache/iceberg-go/table"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
@@ -67,7 +68,7 @@ func NewCatalog(ctx context.Context, arnStr string) (Catalog, error) {
 		fmt.Sprintf("https://s3tables.%s.amazonaws.com/iceberg", arn.Region),
 		rest.WithWarehouseLocation(arn.Whole),
 		rest.WithSigV4RegionSvc(arn.Region, arn.Service),
-		rest.WithAwsConfig(cfg),
+		sigv4.WithAWSConfig(cfg),
 	)
 	if err != nil {
 		return Catalog{}, fmt.Errorf("failed to create REST catalog: %w", err)

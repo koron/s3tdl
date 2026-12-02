@@ -9,6 +9,7 @@ import (
 	"github.com/apache/iceberg-go/catalog"
 	"github.com/apache/iceberg-go/catalog/glue"
 	"github.com/apache/iceberg-go/catalog/rest"
+	"github.com/apache/iceberg-go/catalog/rest/sigv4"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"gopkg.in/yaml.v3"
@@ -142,7 +143,7 @@ func newRestCatalog(ctx context.Context, catalogName string, cfg *CatalogConfig)
 		if err != nil {
 			return nil, aws.Config{}, err
 		}
-		opts = append(opts, rest.WithAwsConfig(awscfg))
+		opts = append(opts, sigv4.WithAWSConfig(awscfg))
 	}
 
 	cat, err := rest.NewCatalog(ctx, catalogName, cfg.URI, opts...)
@@ -169,11 +170,11 @@ func newGlueCatalog(ctx context.Context, cfg *CatalogConfig) (catalog.Catalog, a
 		if err != nil {
 			return nil, aws.Config{}, err
 		}
-		opts = append(opts, glue.WithAwsConfig(awscfg))
+		opts = append(opts, glue.WithAWSConfig(awscfg))
 
 		if ao.GlueID != "" {
-			opts = append(opts, glue.WithAwsProperties(glue.AwsProperties{
-				glue.CatalogIdKey: ao.GlueID,
+			opts = append(opts, glue.WithAWSProperties(glue.AWSProperties{
+				glue.CatalogIDKey: ao.GlueID,
 			}))
 		}
 	}
